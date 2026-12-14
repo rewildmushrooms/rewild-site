@@ -1,4 +1,4 @@
-// The Solstice Series: nine short letters, Dec 13 to 21, 2026 (first sent as daily emails).
+// The Solstice Series: nine short letters, Dec 13 to 21, 2026 (first sent as daily emails). Live on the journal Dec 14.
 // Journal copy = the email copy minus the 24-hour offers (those expired). Homework kept.
 // Each post gets series: 'solstice' and day: n. pages.mjs groups them on /journal/ and adds day-to-day nav.
 
