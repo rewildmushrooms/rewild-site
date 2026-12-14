@@ -1,6 +1,8 @@
 // Journal articles. These three keep their original URLs from the old site so search rankings carry over.
 // To add a post: copy one object, give it a new slug, date and body.
+import { SOLSTICE } from './solstice.mjs';
 export const POSTS = [
+  ...SOLSTICE,
   {
     slug: 'mushroom-hot-cacao-recipe',
     image: '/img/use-cacao.webp',
