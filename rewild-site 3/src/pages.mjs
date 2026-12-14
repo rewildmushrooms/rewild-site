@@ -766,6 +766,11 @@ const manifesto = {
 };
 
 /* ---------------- JOURNAL ---------------- */
+const SOLSTICE_POSTS = POSTS.filter((p) => p.series === 'solstice');
+const FIELD_NOTES = POSTS.filter((p) => !p.series);
+// One day unlocks each morning at 7:30am PT (14:30 UTC), when its email sends. Gated in the browser, so no rebuild is needed.
+const release = (p) => `${p.date}T14:30:00Z`;
+const releaseScript = `<script>(function(){var n=Date.now();document.querySelectorAll('[data-release]').forEach(function(e){if(n<Date.parse(e.dataset.release)){if(e.dataset.lock==='hide'){e.remove()}else{e.classList.add('locked');e.removeAttribute('href');e.querySelectorAll('a').forEach(function(a){a.replaceWith(document.createTextNode(a.textContent))})}}});var g=document.querySelector('[data-gate]');if(g&&n<Date.parse(g.dataset.gate)){g.innerHTML=g.dataset.msg}})();</script>`;
 const journalIndex = {
   path: '/journal/',
   title: 'Journal | Functional Mushrooms in Canada, Explained | REWILD',
@@ -776,11 +781,27 @@ const journalIndex = {
   <p class="eyebrow">Functional mushroom journal</p>
   <h1 class="h1" style="font-size:clamp(40px,5vw,64px)">Field notes.</h1>
 </div></section>
+<section class="section tight stone"><div class="wrap">
+  <div class="stack-sm" style="margin-bottom:28px;gap:12px;max-width:640px"><p class="eyebrow">The Solstice Series · December 13 to 21</p><h2 class="h2" style="font-size:clamp(30px,3.6vw,44px)">Nine days to the longest night.</h2><p class="lead">One short letter a day, ending on the winter solstice. One idea to sit with and ten minutes of writing. <a class="link" href="/${SOLSTICE_POSTS[0].slug}/">Start with Day 1</a>.</p></div>
+  <div class="grid-3">${SOLSTICE_POSTS.map((p) => `<a class="post-card" data-release="${release(p)}" data-lock="hide" href="/${p.slug}/"><img src="${p.image}" alt="${esc(p.imageAlt)}" width="800" height="533" loading="lazy"><span class="eyebrow">Day ${p.day} of 9 · ${esc(p.theme)}</span><h3 class="h3" style="font-size:22px;line-height:1.15">${esc(p.title.replace(/^Solstice Day \d+: /, ''))}</h3><span class="link small">Read</span></a>`).join('')}</div>
+</div></section>${releaseScript}
+<section hidden><div>
+</div></section>
 <section class="section tight"><div class="wrap grid-3">
-  ${POSTS.map((p) => `<a class="post-card" href="/${p.slug}/"><img src="${p.image}" alt="${esc(p.imageAlt)}" width="800" height="533" loading="lazy"><span class="eyebrow">${new Date(p.date + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })} · ${p.readMins} min read</span><h2 class="h3" style="font-size:22px;line-height:1.15">${esc(p.title)}</h2><p class="muted" style="font-size:16px">${esc(p.description)}</p><span class="link small">Read</span></a>`).join('')}
+  ${FIELD_NOTES.map((p) => `<a class="post-card" href="/${p.slug}/"><img src="${p.image}" alt="${esc(p.imageAlt)}" width="800" height="533" loading="lazy"><span class="eyebrow">${new Date(p.date + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })} · ${p.readMins} min read</span><h2 class="h3" style="font-size:22px;line-height:1.15">${esc(p.title)}</h2><p class="muted" style="font-size:16px">${esc(p.description)}</p><span class="link small">Read</span></a>`).join('')}
 </div></section>
 ${signupBanner('journal')}`,
 };
+
+function seriesNav(post) {
+  const prev = SOLSTICE_POSTS[post.day - 2], next = SOLSTICE_POSTS[post.day];
+  const short = (p) => esc(p.title.replace(/^Solstice Day \d+: /, ''));
+  return `<nav class="series-nav" aria-label="The Solstice Series">
+  <div class="row" style="justify-content:space-between;gap:16px;margin:40px 0 24px">${prev ? `<a class="link" href="/${prev.slug}/">&larr; Day ${prev.day}: ${short(prev)}</a>` : '<span></span>'}${next ? `<a class="link" data-release="${release(next)}" data-lock="hide" href="/${next.slug}/">Day ${next.day}: ${short(next)} &rarr;</a>` : ''}</div>
+  <p class="eyebrow">The Solstice Series</p>
+  <ol class="small" style="margin-top:8px">${SOLSTICE_POSTS.map((p) => `<li>${p.day === post.day ? `<strong>${short(p)}</strong>` : `<span data-release="${release(p)}"><a href="/${p.slug}/">${short(p)}</a></span>`}</li>`).join('')}</ol>
+</nav>${releaseScript}`;
+}
 
 function postPage(post) {
   return {
@@ -812,7 +833,8 @@ function postPage(post) {
   <p class="muted small">By Jade Stevens · ${new Date(post.date + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })} · ${post.readMins} min read</p>
 </div></section>
 <section class="section tight" style="padding-bottom:0"><div class="narrow"><img class="cover wide" src="${post.image}" alt="${esc(post.imageAlt)}" width="1200" height="800"></div></section>
-<section class="section tight"><div class="narrow"><div class="prose">${post.body}</div></div></section>
+<section class="section tight"><div class="narrow"><div class="prose"${post.series === 'solstice' ? ` data-gate="${release(post)}" data-msg="${esc(`<p><strong>Day ${post.day} opens ${new Date(post.date + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })} at 7:30am PT.</strong></p><p>It lands in the inbox of every Rewilder first. Join below and you'll get it in the morning.</p>`)}"` : ''}>${post.body}</div>${post.series === 'solstice' ? seriesNav(post) : ''}</div></section>
+${post.series === 'solstice' ? signupBanner('solstice') : ''}
 </article>
 <section class="section tight stone"><div class="wrap">
   <div class="stack-sm" style="margin-bottom:32px;gap:12px"><p class="eyebrow">Explore Rewild Mushrooms</p><h2 class="h3">Canadian-grown. Full spectrum. Third-party tested.</h2><p class="small muted">Not sure which one fits? <a class="link" href="/build-your-stack/">Build your stack</a>. About a minute.</p></div>
@@ -986,7 +1008,7 @@ const learnIndex = {
     <p class="lead">Guides to reading labels, fruiting body vs mycelium, testing and building your own stack.</p>
     <div><a class="btn btn-dark" href="/journal/">Read the journal</a></div>
   </div>
-  <div class="stack-sm">${POSTS.map((p) => `<a class="link" style="display:block;padding:14px 0;border-bottom:1px solid var(--line);text-decoration:none;font-weight:600" href="/${p.slug}/">${esc(p.title)}</a>`).join('')}</div>
+  <div class="stack-sm">${FIELD_NOTES.map((p) => `<a class="link" style="display:block;padding:14px 0;border-bottom:1px solid var(--line);text-decoration:none;font-weight:600" href="/${p.slug}/">${esc(p.title)}</a>`).join('')}</div>
 </div></section>
 ${signupBanner('learn')}`,
 };
