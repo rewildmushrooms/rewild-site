@@ -183,7 +183,7 @@ a{color:var(--ink)}
         <div class="qtygrid" id="sf-qty"></div>
         <div class="grid" style="align-items:end">
           <label id="sf-amount-l">Amount received ($)<input id="sf-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional"></label>
-          <label id="sf-who-l">Whose sale<select id="sf-who"></select></label>
+          <label id="sf-price-l">Price<select id="sf-price"><option value="retail">Retail</option><option value="wholesale">Wholesale (50% of retail)</option></select></label><label id="sf-who-l">Whose sale<select id="sf-who"></select></label>
           <label id="sf-to-l" hidden>Who it's for<input id="sf-to" maxlength="120" placeholder="e.g. Mr Mothy (Dixie)"></label>
           <label id="sf-addr-l" hidden>Address<input id="sf-addr" maxlength="200" placeholder="Optional"></label>
           <label id="sf-other-l" hidden>Other items (not counted in stock)<input id="sf-other" maxlength="300" placeholder="e.g. 2× Energy 50g, 8× Energy 20mg samples"></label>
@@ -202,7 +202,7 @@ a{color:var(--ink)}
       <div class="scroll"><table><thead><tr><th>Date</th><th>For</th><th>What</th><th>Tracking</th><th>Note</th></tr></thead><tbody id="samples"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
     </section>
     <section class="panel" style="margin-top:12px">
-      <div class="panel-head"><h2>Stock history</h2><span class="muted small">newest first</span></div>
+      <style>section:has(#ledger){display:none}</style>
       <div class="scroll"><table><thead><tr><th>When</th><th>Product</th><th class="num">Change</th><th>What</th><th>Who</th><th>Note</th></tr></thead><tbody id="ledger"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></div>
     </section>
   </div>
@@ -696,7 +696,7 @@ a{color:var(--ink)}
   document.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{src=b.dataset.src;document.querySelectorAll('[data-src]').forEach(x=>x.setAttribute('aria-pressed',x===b));loadOrders();});
   const CARRIERS={canadapost:['Canada Post',n=>'https://www.canadapost-postescanada.ca/track-reperer/en#/search?searchFor='+encodeURIComponent(n)],chitchats:['Chit Chats',n=>'https://chitchats.com/tracking/'+encodeURIComponent(n)],usps:['USPS',n=>'https://tools.usps.com/go/TrackConfirmAction?tLabels='+encodeURIComponent(n)],ups:['UPS',n=>'https://www.ups.com/track?tracknum='+encodeURIComponent(n)],purolator:['Purolator',n=>'https://www.purolator.com/en/shipping/tracker?pin='+encodeURIComponent(n)],hand:['Hand delivery',null],other:['Other',null]};
   function shipCell(o){
-    if(o.source==='offline')return '<span class="muted">–</span>';
+    if(o.source==='offline')return o.shipment&&o.shipment.tracking?'<span class="small">'+esc(o.shipment.tracking)+'</span>':'<span class="muted">–</span>';
     if(o.shipment){const c=CARRIERS[o.shipment.carrier]||['Shipped',null];const t=o.shipment.tracking;const link=t&&c[1]?`<a href="${esc(c[1](t))}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t||'');
       return `<span class="chip rep">Shipped ${day(o.shipment.at)}</span><br><span class="small">${esc(c[0])} ${link}</span>${o.shipment.emailed?'<br><span class="muted small">Customer emailed</span>':''}<br><button class="link-btn small" data-ship="${esc(o.id)}" data-edit="1">Change</button>`;}
     if(['cancelled','refunded'].includes(o.status))return '<span class="muted">–</span>';
@@ -738,7 +738,7 @@ a{color:var(--ink)}
     const left=o.total-(o.refunded||0);const ref='#'+String(o.id).slice(-8).toUpperCase();
     const row=document.createElement('tr');row.dataset.detail=id;
     row.innerHTML=`<td colspan="9" style="background:var(--stone)"><div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:8px 0">
-      <div class="stack-sm"><b>Ship to</b><div class="small" data-o="addr">${o.source==='offline'?'<span class="muted">Offline sale. No shipping address.</span>':'<span class="muted">Loading address…</span>'}</div></div>
+      <div class="stack-sm"><b>Ship to</b><div class="small" data-o="addr">${o.source==='offline'?'<div class="stack-sm"><span class="small muted">Offline sale. Edit what was paid:</span><label class="small">Customer<input data-o="xto" maxlength="120" value="'+esc(o.name||'')+'"></label><label class="small">Price<select data-o="xprice"><option value="retail">Retail</option><option value="wholesale"'+(o.pricing==='wholesale'?' selected':'')+'>Wholesale (50% of retail)</option></select></label><label class="small">Amount paid ($)<input data-o="xamt" type="number" min="0" step="0.01" value="'+(o.total/100).toFixed(2)+'" placeholder="Blank = work it out"></label><span class="small muted">Clear the amount to fill it in: 50% of retail for wholesale, full retail otherwise.</span><label class="small">Tracking #<input data-o="xtrack" maxlength="40" style="text-transform:uppercase" value="'+esc((o.shipment&&o.shipment.tracking)||'')+'"></label><div><button class="btn small" data-o="xsave">Save</button></div><p class="msg small" data-o="xmsg"></p></div>':'<span class="muted">Loading address…</span>'}</div></div>
       <div class="stack-sm"><b>Order ${esc(ref)} status</b>
         ${o.status==='refunded'?'<p class="small muted">Fully refunded. The status stays Refunded.</p>':`<select data-o="status">${['processing','on-hold','completed','cancelled'].map(k=>`<option value="${k}"${o.status===k?' selected':''}>${OSTATUS[k][0]}</option>`).join('')}</select>
         <label class="small" data-o="cwrap" hidden style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" data-o="crestock" checked style="width:auto"> Put the items back in stock</label>
@@ -775,7 +775,7 @@ a{color:var(--ink)}
     const run=async(msgKey,btnKey,body,okText)=>{const m=f(msgKey),b=f(btnKey);b.disabled=true;m.className='msg small';m.textContent='Working…';
       try{const r=await api('',{method:'POST',body:JSON.stringify({...body,orderId:id})});m.textContent=okText(r);setTimeout(loadOrders,900);}
       catch(err){m.className='msg small err';m.textContent=err.message;b.disabled=false;}};
-    if(f('status')){const sync=()=>{f('cwrap').hidden=!(f('status').value==='cancelled'&&!o.restocked);};f('status').onchange=sync;sync();
+    if(f('xsave'))f('xsave').onclick=()=>run('xmsg','xsave',{action:'editOffline',to:f('xto').value,pricing:f('xprice').value,amount:f('xamt').value,tracking:f('xtrack').value},()=>'Saved.');if(f('status')){const sync=()=>{f('cwrap').hidden=!(f('status').value==='cancelled'&&!o.restocked);};f('status').onchange=sync;sync();
       f('ssave').onclick=()=>run('smsg','ssave',{action:'orderStatus',status:f('status').value,restock:f('status').value==='cancelled'&&f('crestock').checked},()=>'Saved.');}
     if(f('refund'))f('refund').onclick=()=>{const v=f('amt').value.trim();const amt=v?Math.round(Number(v)*100):left;
       if(!(amt>0)||amt>left){f('rmsg').className='msg small err';f('rmsg').textContent='Enter an amount up to '+money(left)+'.';return;}
@@ -794,11 +794,11 @@ a{color:var(--ink)}
     mode=m;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
     const f=$('#stock-form');f.hidden=false;
     $('#sf-title').textContent=m==='offline'?'Record offline sale':m==='restock'?'Restock':m==='sample'?'Send sample':'Adjust stock';
-    ['to','addr','other','track'].forEach(k=>{$('#sf-'+k+'-l').hidden=m!=='sample';$('#sf-'+k).value='';});
+    ['to','addr','other','track'].forEach(k=>{$('#sf-'+k+'-l').hidden=m!=='sample'&&!(m==='offline'&&(k==='to'||k==='track'));$('#sf-'+k).value='';});
     $('#sf-help').textContent=m==='offline'?'Cash or non-Square sales, e.g. at a market. Sales in the Square app already count. Enter how many of each you sold, then Save once.':m==='restock'?'Enter how many of each product came in.':m==='sample'?'Free samples. Full-size products below come out of stock. List anything else (50g bags, 20mg packs) under Other items.':'Pick one product and enter + or − (e.g. -2 for damaged). A note is required.';
     $('#sf-amount-l').hidden=m!=='offline';
     const owner=me&&me.role==='owner';
-    $('#sf-who-l').hidden=m!=='offline'||!owner;
+    $('#sf-who-l').hidden=m!=='offline'||!owner;$('#sf-price-l').hidden=m!=='offline'||!owner;$('#sf-price').value='retail';
     if(owner)$('#sf-who').innerHTML='<option value="">Jade (no commission)</option>'+(me.partners||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (commission)</option>`).join('');
     if(m==='offline'&&!owner)$('#sf-help').textContent='Cash, e-transfer or any sale outside the website, e.g. at a market. Enter how many of each you sold and the amount you received. It counts toward your commission.';
     $('#sf-amount').placeholder=m==='offline'&&!owner?'Required':'Optional (required for a partner sale)';
@@ -817,7 +817,7 @@ a{color:var(--ink)}
       if(mode==='adjust')body={action:'adjust',id:$('#sf-prod').value,change:$('#sf-change').value,note:$('#sf-note').value};
       else{const items=[...document.querySelectorAll('[data-q]')].map(i=>({id:i.dataset.q,qty:Number(i.value||0)})).filter(i=>i.qty>0);
         body=mode==='sample'?{action:'sample',items,note:$('#sf-note').value,to:$('#sf-to').value,address:$('#sf-addr').value,other:$('#sf-other').value,tracking:$('#sf-track').value}
-          :{action:mode==='offline'?'offlineSale':'restock',items,note:$('#sf-note').value,...(mode==='offline'?{amount:$('#sf-amount').value,partner:$('#sf-who').value}:{})};}
+          :{action:mode==='offline'?'offlineSale':'restock',items,note:$('#sf-note').value,...(mode==='offline'?{amount:$('#sf-amount').value,partner:$('#sf-who').value,pricing:$('#sf-price').value,to:$('#sf-to').value,tracking:$('#sf-track').value}:{})};}
       await api('',{method:'POST',body:JSON.stringify(body)});
       m.className='msg';m.textContent=mode==='offline'?'Offline sale saved. Stock updated.':mode==='restock'?'Restock saved.':mode==='sample'?'Sample saved.':'Adjustment saved.';
       $('#stock-form').hidden=true;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed','false'));
