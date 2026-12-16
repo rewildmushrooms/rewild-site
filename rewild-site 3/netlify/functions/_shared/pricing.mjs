@@ -56,12 +56,12 @@ export function cartUnits(items) {
   return out;
 }
 
-const hasTincture = (items) => items.some((i) => i.id === 'tincture' || i.id === 'duo');
+/* Solstice daily deals (Jade, Dec 2026). Each switches on by itself at 7:30am PT (14:30 UTC) for 24h. Best deal wins against stock up and codes, never stacked. banner = top bar text (sale.js). */ const DEALS = [{ id: 'd4', name: 'Solstice Day 4: 3 Clarity for $100', banner: 'Solstice Day 4: buy 2 Clarity, get 1 free', start: '2026-12-16T14:30:00Z', end: '2026-12-17T14:30:00Z' }, { id: 'd5', name: 'Solstice Day 5: Strength + Peace for $75', banner: 'Solstice Day 5: Strength + Peace for $75', start: '2026-12-17T14:30:00Z', end: '2026-12-18T14:30:00Z' }, { id: 'd6', name: 'Solstice Day 6: free tincture with Energy', banner: 'Solstice Day 6: Rewild Energy + a free tincture for $80', start: '2026-12-18T14:30:00Z', end: '2026-12-19T14:30:00Z' }, { id: 'd7', name: 'Solstice Day 7: All Four Set for $169', banner: 'Solstice Day 7: the All Four Set for $169', start: '2026-12-19T14:30:00Z', end: '2026-12-20T14:30:00Z' }, { id: 'd8', name: 'Solstice Day 8: 4th bag free', banner: 'Solstice Day 8: buy 3 bags, get a 4th free', start: '2026-12-20T14:30:00Z', end: '2026-12-21T14:30:00Z' }, { id: 'd9', name: '', banner: 'Solstice Day 9: 21% off everything with code SOLSTICE21', start: '2026-12-21T14:30:00Z', end: '2026-12-22T07:59:00Z' }]; OFFERS.deals = DEALS; const dealNow = (now = Date.now()) => DEALS.find((d) => now >= Date.parse(d.start) && now < Date.parse(d.end)) || null; function dealSaving(deal, lines, byId) { if (!deal) return 0; const q = (id) => lines.filter((l) => l.id === id).reduce((a, l) => a + l.qty, 0); const pr = (id) => (byId[id] ? byId[id].price : 0); if (deal.id === 'd4') return Math.floor(q('clarity') / 3) * pr('clarity'); if (deal.id === 'd5') return Math.min(q('strength'), q('peace')) * Math.max(0, pr('strength') + pr('peace') - 7500); if (deal.id === 'd6') return Math.min(q('energy'), q('tincture')) * pr('tincture') + q('duo') * Math.max(0, pr('duo') - pr('energy')); if (deal.id === 'd7') return q('all4') * Math.max(0, pr('all4') - 16900); if (deal.id === 'd8') { const u = []; for (const id of OFFERS.stockUp.ids) for (let i = 0; i < q(id); i++) u.push(pr(id)); u.sort((a, b) => a - b); return u.slice(0, Math.floor(u.length / 4)).reduce((a, c) => a + c, 0); } return 0; } const hasTincture = (items) => items.some((i) => i.id === 'tincture' || i.id === 'duo');
 
 // items: [{id, qty}]   catalog: { byId: {id: {price}}, shipping: {CA: {flatRate, freeOver, quoted}} }
 // promo: validated code or null { code, percentOff, amountOff, minimumAmount }   addon: true if the add-on box is ticked
 // sale: activeSale() result or null (see SALES)
-export function priceCart(items, country, catalog, promo = null, addon = false, sale = null) {
+export function priceCart(items, country, catalog, promo = null, addon = false, sale = null, now = Date.now()) {
   if (sale) return priceSale(items, country, catalog, sale, promo);
   const byId = catalog.byId;
   const ship = catalog.shipping[country] || catalog.shipping.CA;
@@ -83,7 +83,7 @@ export function priceCart(items, country, catalog, promo = null, addon = false, 
   const bagLines = lines.filter((l) => su.ids.includes(l.id));
   const bags = bagLines.reduce((a, l) => a + l.qty, 0);
   const stockUpSaving = bags >= su.minBags ? Math.round(bagLines.reduce((a, l) => a + l.unit * l.qty, 0) * su.percent / 100) : 0;
-  const offersTotal = itemsTotal - stockUpSaving;
+  const deal = dealNow(now); const dealOff = dealSaving(deal, lines, byId); const useDeal = dealOff > stockUpSaving; const offersTotal = itemsTotal - (useDeal ? dealOff : stockUpSaving);
 
   // Code, item by item (best price per item, never stacked)
   let codeNote = '', useCode = false, bundleKept = false, codeTotal = 0;
@@ -111,9 +111,9 @@ export function priceCart(items, country, catalog, promo = null, addon = false, 
       }
     }
   }
-  const productsTotal = useCode ? Math.min(codeTotal, offersTotal) : offersTotal;
+  if (useCode && codeTotal >= offersTotal) useCode = false; const productsTotal = useCode ? Math.min(codeTotal, offersTotal) : offersTotal;
   const discount = itemsTotal - productsTotal; // order-level discount sent to Square (on top of bundle prices)
-  const discountName = useCode ? promo.code : stockUpSaving ? su.name : '';
+  const discountName = useCode ? promo.code : useDeal ? deal.name : stockUpSaving ? su.name : '';
 
   // Add-on and free gift
   const addonEligible = lines.length > 0 && !hasTincture(lines);
