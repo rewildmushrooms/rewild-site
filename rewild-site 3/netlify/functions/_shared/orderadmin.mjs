@@ -10,7 +10,7 @@ import { getJSON, setJSON } from './store.mjs';
 import { putIndex, orderSummary, orderStatus, customerSummary } from './data.mjs';
 import { recordRefund, fetchOrder, orderRecord, recalcCustomer } from './record.mjs';
 import { returnToStock } from './ledger.mjs';
-import { sendMail } from './mailer.mjs';
+import { sendMail } from './mailer.mjs'; import { PRODUCTS } from './catalog.mjs';
 
 const bad = (m, status = 400) => Object.assign(new Error(m), { status });
 const money = (c) => '$' + (c / 100).toFixed(2);
@@ -136,7 +136,7 @@ export async function setRefundNote(b, member) {
   return { ok: true, order: await save(rec) };
 }
 
-// b: { orderId, restock }   Removes the order from HQ (use it for test orders). Does not refund.
+export async function editOfflineOrder(b, member) { const rec = await load(b.orderId); if (rec.source !== 'offline') throw bad('Only offline sales can be edited here.'); const retail = (rec.items || []).reduce((a, i) => a + (PRODUCTS.find((p) => p.id === i.id)?.price || 0) * (Number(i.qty) || 0), 0); const changes = []; if (['retail', 'wholesale'].includes(b.pricing) && b.pricing !== (rec.pricing || 'retail')) { changes.push(b.pricing === 'wholesale' ? 'wholesale (50% of retail)' : 'retail price'); rec.pricing = b.pricing; } if (b.amount !== undefined && b.amount !== null) { const amount = String(b.amount).trim() === '' ? (rec.pricing === 'wholesale' ? Math.round(retail / 2) : retail) : Math.round(Number(b.amount) * 100); if (!(amount >= 0 && amount < 10000000)) throw bad('Enter the amount paid in dollars.'); if (amount !== (rec.total || 0)) { changes.push(`paid ${money(rec.total || 0)} to ${money(amount)}`); rec.total = amount; } } if (b.tracking !== undefined) { const t = String(b.tracking || '').replace(/\s+/g, '').toUpperCase().slice(0, 40); if (t !== (rec.shipment?.tracking || '')) { changes.push(t ? `tracking ${t}` : 'tracking removed'); rec.shipment = t ? { ...(rec.shipment || {}), carrier: rec.shipment?.carrier || 'other', tracking: t, at: rec.shipment?.at || new Date().toISOString() } : null; } } if (b.to !== undefined) { const to = clean(b.to, 120); if (to && to !== rec.name) { changes.push(`customer ${to}`); rec.name = to; } } rec.retailValue = retail; if (changes.length) note(rec, member?.id, 'Edited: ' + changes.join(', ') + '.'); return { ok: true, order: await save(rec) }; } // b: { orderId, restock }   Removes the order from HQ (use it for test orders). Does not refund.
 export async function deleteOrder(b, member, opts, deps = {}) {
   const rec = await load(b.orderId);
   let restocked = false;
