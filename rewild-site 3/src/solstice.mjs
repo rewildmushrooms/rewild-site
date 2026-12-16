@@ -94,8 +94,8 @@ const DAYS = [
     slug: 'solstice-day-4-the-bear-isnt-lazy',
     title: 'The Bear Isn\'t Lazy',
     theme: 'Slowing down',
-    image: '/img/use-coffee.webp',
-    imageAlt: 'A speckled mug of something warm on a wooden table',
+    image: '/img/rewild-bear-cordyfuel-tincture.webp',
+    imageAlt: 'A bear holding a bottle of Rewild Energy tincture in its mouth',
     description: 'Day 4 of 9 to the winter solstice. Slowing down is a skill most of us lost. You don\'t need a cabin. You need ten slow minutes you actually protect.',
     readMins: 2,
     body: P([
