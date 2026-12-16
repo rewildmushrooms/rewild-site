@@ -60,7 +60,7 @@ export async function markShipped(b, member, deps = {}) {
   if (tracking && !/^[A-Z0-9-]{6,40}$/.test(tracking)) throw bad('That tracking number does not look right. Use letters and numbers only.');
   const rec = await getJSON('orders', id);
   if (!rec) throw bad('Order not found', 404);
-  if (rec.source === 'offline') throw bad('Offline sales do not ship.');
+  if (b.email !== undefined && b.email !== null && String(b.email).trim()) { const e = String(b.email).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw bad('That email does not look right.'); if (rec.source === 'offline' || !rec.email) rec.email = e; }
   const s = { carrier, tracking: tracking || null, at: new Date().toISOString(), by: member?.id || null, emailed: false };
   const notify = b.notify !== false && !!rec.email;
   if (notify) {
