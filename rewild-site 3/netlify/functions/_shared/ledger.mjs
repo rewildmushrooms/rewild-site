@@ -79,7 +79,7 @@ export async function listSamples() { return { samples: ((await getJSON('hq-meta
 export async function recordOfflineSale(b, member, opts) {
   const sold = (Array.isArray(b.items) ? b.items : []).filter((i) => Math.floor(Number(i?.qty)) > 0);
   const units = cleanItems(sold);
-  const amount = b.amount === '' || b.amount == null ? null : Math.round(Number(b.amount) * 100);
+  const wholesale = b.pricing === 'wholesale'; const retail = sold.reduce((a, i) => a + (PRODUCTS.find((p) => p.id === i.id)?.price || 0) * Math.floor(Number(i.qty)), 0); const amount = b.amount === '' || b.amount == null ? (wholesale ? Math.round(retail / 2) : null) : Math.round(Number(b.amount) * 100);
   if (amount != null && !(amount >= 0 && amount < 10000000)) throw bad('Enter the amount received in dollars, or leave it blank.');
   // Whose sale: a partner's own sale always counts for them; Jade can record one for a partner.
   const partner = member.role === 'partner' ? member.id : PARTNERS.some((p) => p.id === b.partner) ? b.partner : null;
@@ -89,9 +89,9 @@ export async function recordOfflineSale(b, member, opts) {
   const n = note(b.note);
   await appendLedger(lines(units, -1, 'offline_sale', 'Offline sale', member.id, n, id, at));
   const rec = {
-    id, createdAt: at, email: null, name: n || 'Offline sale', source: 'offline', by: member.id, note: n || null,
+    id, createdAt: at, email: null, name: note(b.to).slice(0, 120) || n || 'Offline sale', source: 'offline', by: member.id, note: n || null,
     items: sold.map((i) => ({ id: i.id, name: PRODUCTS.find((p) => p.id === i.id)?.name || i.id, qty: Math.floor(Number(i.qty)) })),
-    units, total: amount || 0, discount: 0, refunded: 0, code: null, partner,
+    units, total: amount || 0, discount: 0, refunded: 0, code: null, partner, pricing: wholesale ? 'wholesale' : 'retail', retailValue: retail, ...(String(b.tracking || '').trim() ? { shipment: { at, carrier: 'other', tracking: String(b.tracking).replace(/\s+/g, '').toUpperCase().slice(0, 40) } } : {}),
   };
   await setJSON('orders', id, rec);
   await putIndex('orders', id, orderSummary(rec));
