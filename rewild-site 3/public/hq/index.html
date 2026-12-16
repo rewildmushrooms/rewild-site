@@ -696,7 +696,7 @@ a{color:var(--ink)}
   document.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{src=b.dataset.src;document.querySelectorAll('[data-src]').forEach(x=>x.setAttribute('aria-pressed',x===b));loadOrders();});
   const CARRIERS={canadapost:['Canada Post',n=>'https://www.canadapost-postescanada.ca/track-reperer/en#/search?searchFor='+encodeURIComponent(n)],chitchats:['Chit Chats',n=>'https://chitchats.com/tracking/'+encodeURIComponent(n)],usps:['USPS',n=>'https://tools.usps.com/go/TrackConfirmAction?tLabels='+encodeURIComponent(n)],ups:['UPS',n=>'https://www.ups.com/track?tracknum='+encodeURIComponent(n)],purolator:['Purolator',n=>'https://www.purolator.com/en/shipping/tracker?pin='+encodeURIComponent(n)],hand:['Hand delivery',null],other:['Other',null]};
   function shipCell(o){
-    if(o.source==='offline')return o.shipment&&o.shipment.tracking?'<span class="small">'+esc(o.shipment.tracking)+'</span>':'<span class="muted">–</span>';
+    /* offline sales ship like online ones */
     if(o.shipment){const c=CARRIERS[o.shipment.carrier]||['Shipped',null];const t=o.shipment.tracking;const link=t&&c[1]?`<a href="${esc(c[1](t))}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t||'');
       return `<span class="chip rep">Shipped ${day(o.shipment.at)}</span><br><span class="small">${esc(c[0])} ${link}</span>${o.shipment.emailed?'<br><span class="muted small">Customer emailed</span>':''}<br><button class="link-btn small" data-ship="${esc(o.id)}" data-edit="1">Change</button>`;}
     if(['cancelled','refunded'].includes(o.status))return '<span class="muted">–</span>';
@@ -705,13 +705,13 @@ a{color:var(--ink)}
   function shipForm(btn){
     const td=btn.closest('td');const id=btn.dataset.ship;
     td.innerHTML=`<div class="stack-sm" style="min-width:220px"><select data-f="carrier">${Object.entries(CARRIERS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select>
-      <input data-f="tracking" placeholder="Tracking number (optional)" autocomplete="off" style="text-transform:uppercase">
+      ${(orderRows[id]&&!orderRows[id].email)?'<input data-f="email" type="email" placeholder="Customer email (for the shipped email)" autocomplete="off">':''}<input data-f="tracking" placeholder="Tracking number (optional)" autocomplete="off" style="text-transform:uppercase">
       <label class="small" style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" data-f="notify" checked style="width:auto"> Email the customer that it shipped</label>
       <div class="row" style="gap:8px"><button class="btn small" data-f="save">Save</button><button class="link-btn small" data-f="cancel">Cancel</button></div><p class="msg small" data-f="msg"></p></div>`;
     const f=(k)=>td.querySelector(`[data-f="${k}"]`);f('tracking').focus();
     f('cancel').onclick=()=>loadOrders();
     f('save').onclick=async()=>{f('save').disabled=true;f('msg').className='msg small';f('msg').textContent='Saving…';
-      try{await api('',{method:'POST',body:JSON.stringify({action:'markShipped',orderId:id,carrier:f('carrier').value,tracking:f('tracking').value,notify:f('notify').checked})});loadOrders();}
+      try{await api('',{method:'POST',body:JSON.stringify({action:'markShipped',orderId:id,carrier:f('carrier').value,tracking:f('tracking').value,email:f('email')?f('email').value:undefined,notify:f('notify').checked})});loadOrders();}
       catch(err){f('msg').className='msg small err';f('msg').textContent=err.message;f('save').disabled=false;}};
   }
   async function loadOrders(){
