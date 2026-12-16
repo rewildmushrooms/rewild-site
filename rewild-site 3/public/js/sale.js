@@ -34,7 +34,7 @@
     const a = document.querySelector('.announce');
     if (!a) return;
     if (!a.dataset.orig) a.dataset.orig = a.innerHTML;
-    if (!s) { a.innerHTML = a.dataset.orig; a.classList.remove('sale-on'); return; }
+    if (!s) { const t = Date.now(), d = (P.OFFERS.deals || []).find((x) => t >= Date.parse(x.start) && t < Date.parse(x.end)); a.classList.remove('sale-on'); a.innerHTML = d ? '<a href="/shop/" style="color:inherit"><b>' + d.banner + '</b></a><span class="ann-sep"> &nbsp;•&nbsp; </span>' + a.dataset.orig : a.dataset.orig; return; }
     const now = Date.now();
     let txt;
     if (s.phase === 'live') txt = `<b>${s.label}: up to ${s.tier ? s.tier.percent : s.percent}% off site wide</b><span class="ann-sep"> &nbsp;•&nbsp; </span><span class="ann-l2">ends ${endsAt(s.end)} &nbsp;•&nbsp; <span class="cd">${fmtLeft(Date.parse(s.end) - now)}</span> left</span>`;
