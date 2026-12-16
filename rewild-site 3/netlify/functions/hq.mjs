@@ -40,7 +40,7 @@ import { listReviews, updateReview, runReviewRequests } from './_shared/reviews.
 import { listReferrals, setRewardStatus } from './_shared/referrals.mjs';
 import { sendMail, mailConfigured } from './_shared/mailer.mjs';
 import { markShipped } from './_shared/shipping.mjs';
-import { setOrderStatus, addOrderNote, refundOrder, deleteOrder, setRefundNote } from './_shared/orderadmin.mjs';
+import { setOrderStatus, addOrderNote, refundOrder, deleteOrder, setRefundNote, editOfflineOrder } from './_shared/orderadmin.mjs';
 import { sendTelegram } from './_shared/telegram.mjs';
 import { fetchOrder, shipToFrom, attachReturnRefunds, syncRefunds } from './_shared/record.mjs';
 
@@ -602,7 +602,7 @@ export default async (req) => {
       if (b.action === 'onceCoupon') return json(200, await setPromoOnce(b.id, !!b.once));
       if (b.action === 'noteCoupon') return json(200, await setPromoNote(b.id, b.note));
       if (b.action === 'markShipped') return json(200, await markShipped(b, member));
-      if (b.action === 'orderStatus') return json(200, await setOrderStatus(b, member));
+      if (b.action === 'editOffline') return json(200, await editOfflineOrder(b, member)); if (b.action === 'orderStatus') return json(200, await setOrderStatus(b, member));
       if (b.action === 'orderNote') return json(200, await addOrderNote(b, member));
       if (b.action === 'refundNote') return json(200, await setRefundNote(b, member));
       if (b.action === 'refundOrder') { console.log('refund', member.id, b.orderId, b.amount || 'all'); return json(200, await refundOrder(b, member)); }
