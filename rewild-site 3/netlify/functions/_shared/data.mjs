@@ -89,7 +89,7 @@ export function orderSummary(r) {
     paidOnline: r.source !== 'offline',
     partner: r.partner || null,
     by: r.by || null,
-    source: r.source || 'online',
+    source: r.source || 'online', pricing: r.pricing || null,
     country: r.country || null,
     shipTo: r.shipTo || null,
     shipment: r.shipment ? { at: r.shipment.at, carrier: r.shipment.carrier, tracking: r.shipment.tracking, emailed: !!r.shipment.emailed } : null,
