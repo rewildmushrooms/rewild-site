@@ -341,7 +341,7 @@
   }, 200);
   // Email links like /shop/?cart=energy,tincture put that stack in the cart (if not there already) and open it.
   const urlCart = new URLSearchParams(location.search).get('cart');
-  if (urlCart) setTimeout(() => { urlCart.split(',').map((x) => x.trim().split(':')).forEach(([id, q]) => { if (byId[id] && !state.items.some((i) => i.id === id)) add(id, q || 1); }); open(); }, 150);
+  if (urlCart) setTimeout(() => { urlCart.split(',').map((x) => x.trim().split(':')).forEach(([id, q]) => { if (!byId[id]) return; const ex = state.items.find((i) => i.id === id); if (!ex) add(id, q || 1); else if (Number(q) > ex.qty) setQty(id, Number(q)); }); open(); }, 150);
   // A code saved before items were added gets checked once there is something in the cart.
   const recheck = () => { if (state.promo && state.promo.pending && state.items.length) applyCode(state.promo.code, true); };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-add],[data-add-many],[data-open-cart]')) setTimeout(recheck, 50); });
