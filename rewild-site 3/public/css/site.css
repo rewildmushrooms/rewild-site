@@ -841,3 +841,30 @@ html.ann-sticky .buybox{top:calc(100px + var(--ann-h,0px))}
 .stock-low{background:#FFF1D6;color:#8A4B00}
 .stock-out{background:#ECEBE6;color:#4a4944}
 .btn.is-sold-out,.btn.is-sold-out:hover{opacity:.55;cursor:not-allowed;transform:none}
+/* Subscribe & save (product page box, cart, /subscribe/checkout/) */
+.sub-box[hidden],.sc-grid[hidden]{display:none}
+.sub-box{border:1.5px solid var(--ink);border-radius:var(--radius);padding:0;margin:0}
+.sub-opt{display:flex;align-items:center;gap:10px;padding:14px 16px;font-weight:700;cursor:pointer}
+.sub-opt b{margin-left:auto}
+.sub-opt input,.line-sub input,.sc-consent input{accent-color:var(--ink);width:18px;height:18px;flex:none}
+.sub-more{padding:0 16px 14px 44px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.sub-box.is-once .sub-more{display:none}
+.sub-box.is-once .sub-opt:first-of-type{border-bottom:1px solid var(--line)}
+.sub-more select,.sc-field select,.sc-field input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink)}
+.line-sub{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;font-weight:600;cursor:pointer}
+.sub-freq{border:0;padding:14px 0;margin:0;display:grid;gap:8px}
+.sub-freq legend{font-size:14px;font-weight:700;margin-bottom:8px}
+.sc-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:start;margin-top:24px}
+.sc-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sc-field{display:grid;gap:6px;grid-column:1/-1;min-width:0}
+.sc-field.half{grid-column:auto}
+.sc-field label{font-size:14px;font-weight:600}
+.sc-field input,.sc-field select{width:100%;min-height:48px}
+#sc-card{min-height:90px}
+.sc-consent{display:flex;gap:12px;align-items:flex-start;padding:16px;border:1.5px solid var(--ink);border-radius:var(--radius);font-size:14px;line-height:1.5;cursor:pointer}
+.sc-consent span span{display:block;margin-bottom:8px}
+.sc-test{background:#FFF1D6;color:#5E3300;padding:12px 16px;border-radius:var(--radius);margin:16px 0}
+@media (max-width:860px){.sc-grid{grid-template-columns:1fr;gap:32px}}
+/* The whole drawer scrolls with a subscription in it, so the toggle and delivery choice are never squeezed out */
+.drawer.has-sub{overflow-y:auto}
+.drawer.has-sub .drawer-body{flex:none;overflow:visible}

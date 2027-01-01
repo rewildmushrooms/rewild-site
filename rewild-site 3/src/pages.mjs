@@ -16,6 +16,7 @@ import { bfPage, bfHomeHero } from './blackfriday.mjs';
 import { spmcPage } from './spmc.mjs';
 import { crewPage } from './crew.mjs';
 import { rewildPage } from './rewild.mjs';
+import { subscribeBox, subscribeCheckoutPage } from './subscribe.mjs';
 
 const powders = PRODUCTS.filter((p) => !p.isTincture && !p.isBundle);
 const SELLABLE = PRODUCTS.filter((p) => !p.isBundle);
@@ -416,6 +417,7 @@ function productPage(p) {
       <p class="latin" style="font-size:17px">${esc(p.latin)} · ${esc(p.format)}</p>
       <p class="lead">${esc(p.tagline)}</p>
       <div class="big-price"><span data-pid="${p.id}" data-list="${p.price}">${money(p.price)}</span> <span class="small muted" style="font-family:var(--body);font-weight:400;letter-spacing:0;text-transform:none">CAD</span></div>
+      ${subscribeBox(p)}
       <div class="row">
         <div class="qty" role="group" aria-label="Quantity"><button type="button" data-qty-step="-1" data-target="#qty" aria-label="Decrease">&minus;</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Quantity"><button type="button" data-qty-step="1" data-target="#qty" aria-label="Increase">+</button></div>
         <button type="button" class="btn btn-yellow" style="flex:1" data-add="${p.id}" data-qty-from="#qty">Add to cart</button>
@@ -498,6 +500,7 @@ function bundlePage(p) {
       <h1 class="h1" style="font-size:clamp(38px,4.4vw,58px)">${esc(p.name)}<span class="h1-sub">${esc(p.format)}</span></h1>
       <p class="lead">${esc(p.tagline)}</p>
       <div class="big-price"><span data-pid="${p.id}" data-list="${p.price}">${money(p.price)}</span> <span class="small muted" style="font-family:var(--body);font-weight:400;letter-spacing:0;text-transform:none">CAD</span> <s class="small muted">${money(value)}</s></div>
+      ${subscribeBox(p)}
       <div class="row">
         <div class="qty" role="group" aria-label="Quantity"><button type="button" data-qty-step="-1" data-target="#qty" aria-label="Decrease">&minus;</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Quantity"><button type="button" data-qty-step="1" data-target="#qty" aria-label="Increase">+</button></div>
         <button type="button" class="btn btn-yellow" style="flex:1" data-add="${p.id}" data-qty-from="#qty">Add to cart</button>
@@ -1171,6 +1174,7 @@ export const PAGES = [
   privacy,
   terms,
   confirmed,
+  subscribeCheckoutPage,
   fieldGuide,
   ...DRAFT_PAGES,
   referPage,

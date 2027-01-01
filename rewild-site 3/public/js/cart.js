@@ -59,8 +59,21 @@
   const earlyKey = () => { try { return localStorage.getItem('rewild_early') || ''; } catch (e) { return ''; } };
   const sale = () => (P.activeSale ? P.activeSale(Date.now(), !!earlyKey()) : null);
   const cap = () => { const s = sale(); return s ? s.maxEach : 20; };
+  // Subscribe & save: on for everyone once live; before that only after opening the site with ?subs=preview (?subs=off ends it).
+  const subsOn = (() => {
+    if (window.REWILD_SUBS_LIVE) return true;
+    try {
+      const v = new URLSearchParams(location.search).get('subs');
+      if (v === 'preview') localStorage.setItem('rewild_subs', 'preview'); else if (v === 'off') localStorage.removeItem('rewild_subs');
+      return localStorage.getItem('rewild_subs') === 'preview';
+    } catch (e) { return false; }
+  })();
+  const S = P.SUBSCRIBE;
+  const canSub = (id) => subsOn && state.country === 'CA' && S.ids.includes(id);
+  const freq = () => (S.freqs[state.freq] ? state.freq : 'monthly');
   function quote() {
     const promo = state.promo && !state.promo.pending ? state.promo : null;
+    if (subsOn) return P.priceMixed(state.items, state.country, catalog, { promo, sale: sale(), addon: !!state.addon, freq: freq() });
     return P.priceCart(state.items, state.country, catalog, promo, !!state.addon, sale());
   }
   window.addEventListener('rewild:sale', () => render());
@@ -71,11 +84,12 @@
   function count() { return state.items.reduce((a, i) => a + i.qty, 0); }
 
   const soldOut = (id) => !!(window.RewildStock && window.RewildStock.status(id) === 'out');
-  function add(id, qty) {
+  function add(id, qty, sub) { // sub: true / false when the shopper chose; otherwise a new item starts as a subscription
     if (soldOut(id)) { toast(`${byId[id] ? byId[id].name : 'That product'} is sold out right now.`); return; }
     qty = Math.max(1, Math.min(cap(), parseInt(qty, 10) || 1));
     const ex = state.items.find((i) => i.id === id);
     if (ex) ex.qty = Math.min(cap(), ex.qty + qty); else state.items.push({ id, qty });
+    if (subsOn && S.ids.includes(id) && (!ex || sub !== undefined)) state.items.find((i) => i.id === id).sub = sub !== false;
     save();
   }
   function setQty(id, qty) {
@@ -104,6 +118,15 @@
 
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+  // Delivery choice for the subscription items in the cart.
+  function freqHtml(q) {
+    const now = q.replaced ? `${esc(q.discountName)} saves you more, so it replaces the subscription discount today.` : `${q.subscription.percent}% off your subscription items.`;
+    const more = q.subscription.units < S.multi.minUnits ? ` Subscribe to 2 or more and get ${S.multi.percent}% more off.` : '';
+    return `<fieldset class="sub-freq"><legend>Deliver my subscription</legend><div class="dest">${Object.entries(S.freqs).map(([k, f]) => `<label><input type="radio" name="sub-freq" value="${k}"${k === q.subscription.freq ? ' checked' : ''}> ${f.label}</label>`).join('')}</div>
+      <p class="small">${now}${more} Then ${money(q.renewal.total)} ${S.freqs[q.subscription.freq].every}, shipping included.</p>
+      <p class="small muted">${S.minPayments}-delivery minimum, then pause or skip anytime. Stay 5 deliveries and your discount goes up ${S.loyalty.percent}% for good.</p></fieldset>`;
+  }
+
   function render() {
     document.querySelectorAll('.cart-count').forEach((el) => { el.textContent = count(); el.dataset.count = count(); });
     const body = $('#cart-lines'); if (!body) return;
@@ -111,18 +134,19 @@
     if (state.items.length === 0) {
       body.innerHTML = '<div class="empty"><p>Your cart is empty.</p><p style="margin-top:16px"><a class="btn btn-outline" href="/shop/">Shop mushrooms</a></p><p class="small muted" style="margin-top:12px">Not sure where to start? <a class="link" href="/build-your-stack/">Build your stack</a>.</p></div>';
     } else {
-      const saleLine = (id) => (q.sale ? q.lines.find((l) => l.id === id) : null);
+      const saleLine = (id) => (q.sale ? q.lines.find((l) => l.id === id && l.saleUnit != null) : null);
+      const subLine = (p, i) => (canSub(p.id) ? `<label class="line-sub"><input type="checkbox" data-sub-toggle="${p.id}"${i.sub ? ' checked' : ''}> Subscribe &amp; save</label>` : '');
       const lineHtml = (p, i) => `<div class="line"><img src="${p.image}" alt="" width="72" height="72">
           <div><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.format)}</div>
           <div class="row" style="gap:12px;margin-top:6px"><div class="qty" role="group" aria-label="Quantity for ${esc(p.name)}">
           <button type="button" data-dec="${p.id}" aria-label="Decrease">&minus;</button><input type="number" min="0" max="20" value="${i.qty}" data-qty="${p.id}" aria-label="Quantity"><button type="button" data-inc="${p.id}" aria-label="Increase">+</button></div>
-          <button type="button" class="remove" data-remove="${p.id}">Remove</button></div></div>
+          <button type="button" class="remove" data-remove="${p.id}">Remove</button></div>${subLine(p, i)}</div>
           <div class="price">${saleLine(p.id) ? `<s class="muted">${money(saleLine(p.id).listUnit * i.qty)}</s><br>${money(saleLine(p.id).saleUnit * i.qty)}` : money(p.price * i.qty)}</div></div>`;
       const gift = byId[P.OFFERS.freeGift.id];
-      const sg = P.suggestion(state.items, catalog, q.sale);
+      const sg = q.subscription ? null : P.suggestion(state.items, catalog, q.sale);
       body.innerHTML = state.items.map((i) => lineHtml(byId[i.id], i)).join('') +
         (q.gift ? `<div class="line gift-line"><img src="${gift.image}" alt="" width="72" height="72"><div><div class="name">Free gift: ${esc(gift.name)}</div><div class="sub">Yours free on orders of $200 or more</div></div><div class="price">Free</div></div>` : '') +
-        (sg ? `<div class="sugg"><div><b>${esc(sg.text)}</b><span>${esc(sg.sub)}</span></div><button type="button" class="btn btn-outline small" data-sugg="${esc(sg.kind)}" data-sugg-add="${esc(sg.add)}" data-sugg-swap="${esc((sg.swap || []).join(','))}">${esc(sg.cta)}</button></div>` : '');
+        (sg ? `<div class="sugg"><div><b>${esc(sg.text)}</b><span>${esc(sg.sub)}</span></div><button type="button" class="btn btn-outline small" data-sugg="${esc(sg.kind)}" data-sugg-add="${esc(sg.add)}" data-sugg-swap="${esc((sg.swap || []).join(','))}">${esc(sg.cta)}</button></div>` : '') + (q.subscription ? freqHtml(q) : '');
     }
     document.querySelectorAll('input[name=dest]').forEach((r) => { r.checked = r.value === state.country; });
     const prog = $('#cart-progress');
@@ -134,10 +158,11 @@
         prog.querySelector('.progress span').style.width = (q.next ? q.next.pct : 100) + '%';
       } else prog.hidden = true;
     }
+    $('#cart-drawer').classList.toggle('has-sub', !!q.subscription);
     const shipTxt = !state.items.length ? 'n/a' : q.quoted ? 'Quoted by email' : state.country === 'LOCAL' ? 'Free (local)' : (q.free ? 'Free' : money(q.shipping));
     const p = state.promo;
     $('#cart-totals').innerHTML = `<span>Subtotal</span><span>${money(q.itemsTotal)}</span>` +
-      (q.discount ? `<span class="disc">${esc(q.discountName)}</span><span class="disc">&minus;${money(q.discount)}</span>` : '') +
+      (q.discounts || (q.discount ? [{ name: q.discountName, amount: q.discount }] : [])).map((d) => `<span class="disc">${esc(d.name)}</span><span class="disc">&minus;${money(d.amount)}</span>`).join('') +
       (q.addonApplied ? `<span>Tincture add-on (15% off)</span><span>${money(q.addonUnit)}</span>` : '') +
       (q.gift ? `<span class="disc">Free tincture</span><span class="disc">Free</span>` : '') +
       `<span>Shipping</span><span>${shipTxt}</span>` +
@@ -150,10 +175,13 @@
       else if (!p) pm.innerHTML = '';
       else if (p.pending) pm.innerHTML = `${esc(p.code)} will be checked at checkout. <button type="button" class="link-btn" data-promo-remove>Remove</button>`;
       else if (q.codeNote === 'minimum') { pm.className = 'small err'; pm.innerHTML = `${esc(p.code)} needs an order of ${money(p.minimumAmount)} or more. <button type="button" class="link-btn" data-promo-remove>Remove</button>`; }
+      else if (q.subscription && q.codeBeaten) pm.innerHTML = `<b>Best deal applied.</b> Your subscription savings beat ${esc(p.code)}, and codes don't stack, so we used those instead. <button type="button" class="link-btn" data-promo-remove>Remove code</button>`;
+      else if (q.subscription) pm.innerHTML = `<b>${esc(p.code)} applied${q.replaced ? ' to this order in place of the subscription discount' : ' to your one-time items'}.</b> <button type="button" class="link-btn" data-promo-remove>Remove</button>`;
       else if (q.codeBeaten && q.bundleKept && !q.stockUpSaving) pm.innerHTML = `<b>Your bundle price stays.</b> Codes don't stack on the Duo or the All Four set because they're already discounted. <button type="button" class="link-btn" data-promo-remove>Remove code</button>`;
       else if (q.codeBeaten) pm.innerHTML = `<b>Best deal applied.</b> Your bundle and stock-up savings save you more than ${esc(p.code)}, so we used those instead. <button type="button" class="link-btn" data-promo-remove>Remove code</button>`;
       else pm.innerHTML = `<b>${esc(p.code)} applied: ${p.percentOff ? p.percentOff + '% off' : money(p.amountOff) + ' off'}.</b>${q.bundleKept ? ' Bundles keep their own price (codes don\'t stack on them).' : q.stockUpSaving || (q.bags >= 2) ? ' It saves you more than the stock-up savings, so we used it instead.' : ''} <button type="button" class="link-btn" data-promo-remove>Remove</button>`;
     }
+    const pn = $('#cart-pay-note'); if (pn && subsOn) pn.textContent = q.subscription ? 'Secure payment by Square. Subscriptions are paid by credit or debit card.' : 'Secure payment by Square. Cards, Apple Pay and Google Pay.';
     const news = $('#cart-news'); if (news) news.checked = !!state.newsletter;
     const aw = $('#addon-wrap');
     if (aw) {
@@ -164,6 +192,7 @@
     const ct = $('#co-total'); if (ct) ct.textContent = `${count() + (q.addonApplied ? 1 : 0) + (q.gift ? 1 : 0)} item${count() === 1 && !q.addonApplied && !q.gift ? '' : 's'} · ${money(q.total)} CAD${q.quoted ? ' + shipping' : ''}${q.savings > 0 ? ` · you save ${money(q.savings)}` : ''}`;
     if (!state.items.length) $('#cart-drawer').classList.remove('step-email');
     $('#cart-ship-note').textContent = state.country === 'US' ? 'US shipping and duties vary by parcel. After you order, we email a quote you can pay online before we ship.' : state.country === 'LOCAL' ? 'Nelson and the Slocan Valley only. Pick up Wednesdays 5 to 6pm, or we deliver by arrangement. We email you after you order to set it up.' : '';
+    if (subsOn && state.country === 'US' && state.items.some((i) => i.sub)) $('#cart-ship-note').textContent += ' Subscriptions ship within Canada only, so this is a one-time order.';
     // Launch party limits: per-order cap and stock left
     const err0 = $('#cart-error');
     const left = window.RewildSale && window.RewildSale.left();
@@ -179,6 +208,7 @@
   // Step 1: email (+ optional marketing consent), then Square.
   function emailStep() {
     if (!state.items.length) return;
+    if (quote().subscription) { ga('begin_checkout', state.items.map((i) => gaItem(i.id, i.qty)), { subscription: freq() }); window.location.href = '/subscribe/checkout/'; return; }
     const d = $('#cart-drawer'); d.classList.add('step-email');
     const e = $('#co-email'); if (e && !e.value) { try { e.value = localStorage.getItem('rewild_email') || ''; } catch (x) {} }
     setTimeout(() => e && e.focus(), 60);
@@ -236,7 +266,10 @@
     else if (t.dataset.add) {
       const qtyEl = t.dataset.qtyFrom ? document.querySelector(t.dataset.qtyFrom) : null;
       const q = Math.max(1, Math.min(20, parseInt(qtyEl ? qtyEl.value : 1, 10) || 1));
-      add(t.dataset.add, q);
+      const box = document.querySelector(`[data-sub-box="${t.dataset.add}"]`);
+      const pick = subsOn && box && canSub(t.dataset.add) ? (box.querySelector('input[type=radio]:checked') || {}).value : '';
+      if (pick === 'sub') state.freq = box.querySelector('select').value;
+      add(t.dataset.add, q, pick ? pick === 'sub' : undefined);
       ga('add_to_cart', [gaItem(t.dataset.add, q)]);
       open();
     }
@@ -261,6 +294,8 @@
   document.addEventListener('change', (e) => {
     if (e.target.dataset && e.target.dataset.qty) setQty(e.target.dataset.qty, e.target.value);
     if (e.target.name === 'dest') { state.country = e.target.value === 'US' ? 'US' : 'CA'; save(); }
+    if (e.target.dataset && e.target.dataset.subToggle) { const it = state.items.find((i) => i.id === e.target.dataset.subToggle); if (it) { it.sub = e.target.checked; save(); } }
+    if (e.target.name === 'sub-freq') { state.freq = e.target.value; save(); }
     if (e.target.id === 'co-addon') { state.addon = !!e.target.checked; save(); if (state.addon) ga('add_to_cart', [gaItem('tincture', 1)], { promotion_name: 'checkout_addon' }); }
     if (e.target.id === 'cart-news') { state.newsletter = e.target.checked; save(); }
   });
@@ -348,6 +383,24 @@
 
   if (new URLSearchParams(location.search).get('checkout') === 'cancelled') setTimeout(() => toast('Checkout cancelled. Your cart is saved.'), 300);
 
+  // Product page: Subscribe & save box (stays hidden until subscriptions are on).
+  document.querySelectorAll('[data-sub-box]').forEach((box) => {
+    if (!subsOn || !S.ids.includes(box.dataset.subBox)) return;
+    const qty = $('#qty'), sel = box.querySelector('select');
+    sel.value = freq();
+    const paint = () => {
+      const n = Math.max(1, parseInt(qty && qty.value, 10) || 1), one = byId[box.dataset.subBox].price * n;
+      const s = P.priceSubscription([{ id: box.dataset.subBox, qty: n }], sel.value, catalog);
+      box.querySelector('[data-sub-pct]').textContent = `Subscribe & save ${s.percent}%`;
+      box.querySelector('[data-sub-price]').textContent = money(s.products);
+      box.querySelector('[data-once-price]').textContent = money(one);
+      box.classList.toggle('is-once', box.querySelector('input[value=once]').checked);
+    };
+    box.addEventListener('change', paint); if (qty) qty.addEventListener('change', paint);
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-qty-step]')) setTimeout(paint, 0); });
+    paint(); box.hidden = false;
+  });
+
   // Product page: view_item
   const pageAdd = document.querySelector('[data-add][data-qty-from]');
   if (pageAdd && byId[pageAdd.dataset.add]) ga('view_item', [gaItem(pageAdd.dataset.add, 1)]);
@@ -394,7 +447,7 @@
     });
   })();
 
-  window.RewildCart = { add, setQty, open, close, clear() { state.items = []; save(); }, state: () => state };
+  window.RewildCart = { add, setQty, open, close, clear() { state.items = []; save(); }, state: () => state, subsOn };
   render();
 })();
 
