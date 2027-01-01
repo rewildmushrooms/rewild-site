@@ -25,10 +25,12 @@ async function build() {
     products: PRODUCTS.map(({ id, slug, name, word, mushroom, commonName, format, price, image, color, isBundle }) => ({ id, slug, name, word, mushroom, commonName, format, price, image, color, isBundle: !!isBundle })),
     shipping: Object.fromEntries(Object.entries(SHIPPING).map(([k, v]) => [k, { flatRate: v.flatRate, freeOver: v.freeOver, quoted: !!v.quotedAfterOrder }])),
   };
-  await writeFile(join(dist, 'js/catalog.js'), `window.REWILD_CATALOG=${JSON.stringify(browserCatalog)};\n`);
+  // Subscriptions show to everyone only when SUBS_MODE=live. Before that, only with ?subs=preview (see cart.js).
+  const subsLive = (process.env.SUBS_MODE || '').trim().toLowerCase() === 'live';
+  await writeFile(join(dist, 'js/catalog.js'), `window.REWILD_CATALOG=${JSON.stringify(browserCatalog)};\nwindow.REWILD_SUBS_LIVE=${subsLive};\n`);
   // Browser copy of the pricing engine (same file the checkout uses, so prices always match).
   const pricingSrc = (await readFile(join(root, 'netlify/functions/_shared/pricing.mjs'), 'utf8')).replace(/^export /gm, '');
-  await writeFile(join(dist, 'js/pricing.js'), `(function(){\n${pricingSrc}\nwindow.REWILD_PRICING={priceCart,suggestion,OFFERS,SALES,saleNow,activeSale,cartUnits};\n})();\n`);
+  await writeFile(join(dist, 'js/pricing.js'), `(function(){\n${pricingSrc}\nwindow.REWILD_PRICING={priceCart,priceMixed,priceSubscription,SUBSCRIBE,suggestion,OFFERS,SALES,saleNow,activeSale,cartUnits};\n})();\n`);
 
   const imgDir = join(root, 'public/img');
   const small = new Set((await readdir(imgDir)).filter((f) => f.endsWith('-640.webp')));
@@ -94,7 +96,7 @@ ${feedSale && feedSale.ids.includes(p.id) ? `    <g:sale_price>${(Math.round(p.p
   </item>`).join('\n');
   await mkdir(join(dist, 'feeds'), { recursive: true });
   await writeFile(join(dist, 'feeds/google-products.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n<channel>\n  <title>REWILD Mushrooms</title>\n  <link>${SITE.url}</link>\n  <description>REWILD Mushrooms products</description>\n${feedItems}\n</channel>\n</rss>\n`);
-  await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /hq/\nDisallow: /order-confirmed/\nDisallow: /api/\n\nSitemap: ${SITE.url}/sitemap.xml\n`);
+  await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /hq/\nDisallow: /order-confirmed/\nDisallow: /subscribe/\nDisallow: /api/\n\nSitemap: ${SITE.url}/sitemap.xml\n`);
 
   if (altMissing.size) problems.push(`Images using a file-name description (add a better one in src/alts.mjs): ${[...altMissing].join(', ')}`);
   if (problems.length) {

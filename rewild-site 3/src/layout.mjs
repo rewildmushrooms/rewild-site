@@ -217,7 +217,7 @@ ${page.minimal ? minimalFooter() : `<footer class="site-footer">
     <p class="small muted" id="cart-ship-note"></p>
     <button type="button" class="btn btn-yellow btn-block" id="checkout-btn">Checkout</button>
     <p class="small cart-guarantee"><b>100% Risk-Free Guarantee.</b> Full refund within 14 days of delivery. No questions asked.</p>
-    <p class="small muted" style="text-align:center">Secure payment by Square. Cards, Apple Pay and Google Pay.</p>
+    <p class="small muted" id="cart-pay-note" style="text-align:center">Secure payment by Square. Cards, Apple Pay and Google Pay.</p>
   </div>
   <form class="email-step" id="email-step" novalidate>
     <p class="eyebrow">Step 1 of 2</p>

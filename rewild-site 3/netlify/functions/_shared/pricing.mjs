@@ -212,3 +212,90 @@ export function suggestion(items, catalog, sale = null) {
   }
   return null;
 }
+
+// ---------- Subscribe & save (policy: Jade, Nov 26 2026) ----------
+// Discount adds up, per order: Monthly 10% or Bimonthly 5%, +5% with 2+ subscribed units (the Duo counts as 1),
+// +5% from payment #6 on. Canada only. Codes and sales never stack: they replace the subscription discount on the
+// first order, and only when they save more.
+export const SUBSCRIBE = {
+  ids: ['energy', 'clarity', 'strength', 'peace', 'tincture', 'duo'],
+  freqs: { monthly: { months: 1, percent: 10, label: 'Monthly', every: 'every month' }, bimonthly: { months: 2, percent: 5, label: 'Every 2 months', every: 'every 2 months' } },
+  multi: { minUnits: 2, percent: 5 },
+  loyalty: { fromCycle: 6, percent: 5 },
+  minPayments: 3,
+  // /energy funnel: one bag of Rewild Energy, monthly, at a fixed price.
+  offers: { energy63: { id: 'energy', freq: 'monthly', price: 6300, name: 'Rewild Energy subscription price' } },
+};
+export const subFreq = (f) => (Object.prototype.hasOwnProperty.call(SUBSCRIBE.freqs, f) ? f : 'monthly');
+const subscribable = (i) => !!i.sub && SUBSCRIBE.ids.includes(i.id);
+
+// One subscription charge. cycle = payment number (1 = first order, 6+ = loyalty rate).
+export function priceSubscription(items, freq, catalog, { cycle = 1, offer = '' } = {}) {
+  freq = subFreq(freq);
+  const ship = catalog.shipping.CA;
+  const lines = [];
+  for (const it of items || []) {
+    const p = catalog.byId[it.id];
+    const qty = Math.floor(Number(it.qty));
+    if (!p || !SUBSCRIBE.ids.includes(it.id) || !(qty >= 1 && qty <= 20)) continue;
+    lines.push({ id: it.id, qty, unit: p.price, listUnit: p.price, sub: true });
+  }
+  const units = lines.reduce((a, l) => a + l.qty, 0);
+  const retail = lines.reduce((a, l) => a + l.unit * l.qty, 0);
+  const o = Object.prototype.hasOwnProperty.call(SUBSCRIBE.offers, offer) ? SUBSCRIBE.offers[offer] : null;
+  const fixed = o && freq === o.freq && units === 1 && lines[0].id === o.id ? o : null;
+  const percent = !units ? 0 : SUBSCRIBE.freqs[freq].percent + (units >= SUBSCRIBE.multi.minUnits ? SUBSCRIBE.multi.percent : 0) + (cycle >= SUBSCRIBE.loyalty.fromCycle ? SUBSCRIBE.loyalty.percent : 0);
+  const products = fixed ? fixed.price : retail - Math.round(retail * percent / 100);
+  const free = ship.freeOver != null && retail >= ship.freeOver; // counted before discounts, same as one-time orders
+  const shipping = !units || free ? 0 : ship.flatRate;
+  return { lines, freq, cycle, units, retail, percent: fixed ? null : percent, offer: fixed ? offer : null, discount: retail - products,
+    discountName: fixed ? fixed.name : `Subscribe & save ${percent}%`, products, free, shipping, total: products + shipping };
+}
+
+// A cart with subscription items ({ id, qty, sub: true }) and, if they like, one-time items too.
+// Same shape as priceCart, plus: subscription (this order), renewal, loyal (payment #6 on), replaced (a code or sale
+// took the place of the subscription discount). With no subscription items it is exactly priceCart.
+export function priceMixed(items, country, catalog, { promo = null, sale = null, addon = false, freq = 'monthly', offer = '', now = Date.now() } = {}) {
+  const subs = country === 'CA' ? (items || []).filter(subscribable) : [];
+  const first = priceSubscription(subs, freq, catalog, { cycle: 1, offer });
+  if (!first.units) return { ...priceCart(items, country, catalog, promo, addon, sale, now), subscription: null };
+  const ship = catalog.shipping.CA;
+  const once = (items || []).filter((i) => !subscribable(i));
+  const all = priceCart(items, 'CA', catalog, promo, false, sale, now); // everything at the code or sale price
+  const tooSmall = !!(promo && !sale && promo.minimumAmount && all.listTotal < promo.minimumAmount);
+  const code = promo && !tooSmall ? { ...promo, minimumAmount: null } : null; // the minimum counts the whole cart
+  const rest = priceCart(once, 'CA', catalog, code, false, sale, now);
+
+  const shipFor = (base) => (ship.freeOver != null && base >= ship.freeOver ? 0 : ship.flatRate);
+  const keepPaid = first.products + rest.paid;
+  const keepBase = sale ? keepPaid : first.retail + rest.itemsTotal;
+  const keep = { paid: keepPaid, shipping: shipFor(keepBase), shipBase: keepBase };
+  const replaced = !!(all.codeApplied || all.sale) && all.total < keep.paid + keep.shipping;
+
+  const discounts = (replaced
+    ? [{ name: all.discountName, amount: all.discount }]
+    : [{ name: first.discountName, amount: first.discount }, { name: rest.discountName, amount: rest.discount }]).filter((d) => d.amount > 0);
+  const paid = replaced ? all.paid : keep.paid;
+  const shipping = replaced ? all.shipping : keep.shipping;
+  const shipBase = replaced ? (all.sale ? all.paid : all.itemsTotal) : keep.shipBase;
+  const isSub = new Set(subs.map((i) => i.id));
+  const lines = replaced ? all.lines.map((l) => ({ ...l, sub: isSub.has(l.id) })) : [...first.lines, ...rest.lines];
+  const gift = !sale && paid >= OFFERS.freeGift.over;
+  const goals = [{ kind: 'shipping', at: ship.freeOver, have: shipBase }, ...(sale ? [] : [{ kind: 'gift', at: OFFERS.freeGift.over, have: paid }])];
+  const next = goals.find((g) => g.at != null && g.have < g.at) || null;
+  const itemsTotal = all.itemsTotal;
+  const codeApplied = replaced ? all.codeApplied : rest.codeApplied;
+  return {
+    ...all, lines, paid, shipping, free: shipping === 0, total: paid + shipping, gift, discounts,
+    discount: discounts.reduce((a, d) => a + d.amount, 0), discountName: discounts.map((d) => d.name).join(' + '),
+    addonEligible: false, addonApplied: false, codeApplied,
+    codeNote: sale ? all.codeNote : tooSmall ? 'minimum' : '',
+    codeBeaten: !!(promo && !sale && !tooSmall && !codeApplied),
+    sale: replaced ? all.sale : rest.sale, units: all.units, overCap: all.overCap,
+    savings: Math.max(0, all.listTotal - paid) + (gift ? catalog.byId[OFFERS.freeGift.id].price : 0),
+    next: next ? { kind: next.kind, short: next.at - next.have, pct: Math.min(100, Math.round(next.have / next.at * 100)) } : null,
+    itemsTotal, replaced, subscription: first,
+    renewal: priceSubscription(subs, freq, catalog, { cycle: 2, offer }),
+    loyal: priceSubscription(subs, freq, catalog, { cycle: SUBSCRIBE.loyalty.fromCycle, offer }),
+  };
+}
